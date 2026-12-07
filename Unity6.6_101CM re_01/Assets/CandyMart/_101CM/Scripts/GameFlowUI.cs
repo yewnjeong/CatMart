@@ -55,6 +55,11 @@ public class GameFlowUI : MonoBehaviour
     readonly List<LocText> locs = new List<LocText>();
     Image langToggle, clearBubble, menuArt, guideArt;
     readonly List<(Image art, string asset, float cx, float y)> finalButtons = new();
+    // 버튼 묶음: 마우스를 올린 버튼만 핑크('{asset}On' 그림), 나머지는 크림.
+    // Esc 메뉴처럼 마지막으로 올린 버튼이 핑크로 남고, 처음엔 첫 버튼(게임 시작 / 다시하기).
+    class PinkGroup { public Image[] arts; public Image focus; }
+    readonly Dictionary<Image, PinkGroup> pinkGroups = new();
+    PinkGroup titleGroup, clearGroup;
 
     VolumeSlider masterSlider;
     Text masterValue;
@@ -127,6 +132,15 @@ public class GameFlowUI : MonoBehaviour
     void OnRetry() { if (GameManager.I) GameManager.I.Restart(false); }
     void OnHome() { if (GameManager.I) GameManager.I.Restart(true); }
 
+    void OnQuit()
+    {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
+
     void OpenGuide()
     {
         // 시작 화면 위(02-2~4)와 게임 중 Esc 위(03-2~4)는 뒤 배경 처리가 다름
@@ -198,17 +212,11 @@ public class GameFlowUI : MonoBehaviour
         langToggle.sprite = skin.Get(en ? "T_LangENG" : "T_LangKOR");
         masterValue.font = en ? skin.enFont : skin.bodyFont;
         SetMenuFocus(menuFocus);
-        foreach (var (art, asset, centerX, y) in finalButtons)
-        {
-            var sprite = FinalArtwork(asset, en);
-            art.sprite = sprite;
-            float w = sprite.rect.width * 0.5f;
-            Place(art.rectTransform, centerX - w * 0.5f, y, w, sprite.rect.height * 0.5f);
-        }
+        RefreshFinalButtons();
         // 클리어 말풍선: EN은 글자가 길어 더 넓은 풍선, 글자 중심도 오른쪽으로 25px
         clearBubble.sprite = skin.Get(en ? "C_BubbleEN" : "C_BubbleKO");
         PlaceSprite(clearBubble.rectTransform, en ? "C_BubbleEN" : "C_BubbleKO");
-        float cx = en ? 1388.5f : 1363.5f;
+        float cx = ClearCenterX(en);
         foreach (var l in locs)
             if (l.text.name.StartsWith("ClearLabel"))
                 PlaceCenter(l.text.rectTransform, cx, en ? 536f : 536.5f, 500f, 70f);
@@ -225,6 +233,8 @@ public class GameFlowUI : MonoBehaviour
         yield return new WaitForSecondsRealtime(endingDelay);
         int sec = GameManager.I ? Mathf.FloorToInt(GameManager.I.RecordTime) : 0;
         clearTime.text = $"{sec / 60:00}:{sec % 60:00}";
+        clearGroup.focus = clearGroup.arts[0];
+        RefreshFinalButtons();
         clearRoot.SetActive(true);
         CameraFollow.SetCursorLocked(false);
     }
@@ -302,21 +312,25 @@ public class GameFlowUI : MonoBehaviour
         Dim(menuRoot.transform, null).color = DimPlay;
         var d = Design("Design", menuRoot.transform);
         menuArt = FinalImage("Panel", d);
-        Place(menuArt.rectTransform, 560f, 170f, 800f, 815f);
+        Place(menuArt.rectTransform, 560f, MenuTop, 800f, 915f);
         MenuHit(0, d, "Resume", OnResume);
         MenuHit(1, d, "Retry", OnRetry);
         MenuHit(2, d, "HowTo", OpenGuide);
         MenuHit(3, d, "Home", OnHome);
+        MenuHit(4, d, "Quit", OnQuit);
         menuRoot.SetActive(false);
     }
 
-    // 메뉴 버튼: 마우스가 올라간 버튼만 핑크. 패널 그림을 통째로 바꾼다 (Menu = 계속하기, Menu1~3 = 다시 하기/게임 방법/시작 화면).
+    // 메뉴 버튼: 마우스가 올라간 버튼만 핑크. 패널 그림을 통째로 바꾼다
+    // (Menu = 계속하기, Menu1~4 = 다시 하기/게임 방법/시작 화면/종료하기).
+    // 종료하기 칸이 늘어 패널이 100 길어졌으므로 50 위로 올려 화면 안에 둔다.
+    const float MenuTop = 120f;
     int menuFocus;
     bool lastMenuOpen;
 
     void MenuHit(int i, Transform d, string name, UnityEngine.Events.UnityAction onClick)
     {
-        var b = HitArea(name, d, 700f, 441f + 100f * i, 520f, 72f, onClick);
+        var b = HitArea(name, d, 700f, MenuTop + 271f + 100f * i, 520f, 72f, onClick);
         b.gameObject.AddComponent<UIButtonFx>().onHover = () => SetMenuFocus(i);
     }
 
@@ -343,8 +357,13 @@ public class GameFlowUI : MonoBehaviour
         UIMotion.Add(Spr("StarA", d, "T_StarA").gameObject, UIMotion.Mode.Scale, popIn);
         UIMotion.Add(Spr("StarB", d, "T_StarB").gameObject, UIMotion.Mode.Scale, popIn);
 
-        FinalButton("GameStart", d, "Start", 1177f, 699f, OnStart);
-        FinalButton("HowToPlay", d, "HowTo", 1178f, 839f, OpenGuide);
+        // 게임 시작 · 게임 종료(같은 크기) · 게임 방법 순서. 셋 다 로고 글자 가운데(1165, 그림자 제외)에 맞추고,
+        // 버튼은 마우스를 올리면 핑크
+        const float TitleCx = 1165f;
+        titleGroup = MakePinkGroup(
+            FinalButton("GameStart", d, "Start", TitleCx, 620f, OnStart),
+            FinalButton("Quit", d, "TitleQuit", TitleCx, 780f, OnQuit));
+        FinalButton("HowToPlay", d, "HowTo", TitleCx, 919f, OpenGuide);
 
         // 언어 토글: 그림 한 장(선택된 쪽이 크림색) + 왼쪽 반 KOR / 오른쪽 반 ENG 클릭 영역
         langToggle = Spr("LangToggle", d, "T_LangKOR");
@@ -457,8 +476,12 @@ public class GameFlowUI : MonoBehaviour
         clearTime = Label("ClearTime", d, skin.bodyFont, 45, Brown, 1363.5f, 593.5f, 300f, 60f);
         clearTime.text = "00:00";
 
-        FinalButton("Retry", d, "Retry", 1382.5f, 743f, OnRetry);
-        FinalButton("Home", d, "Home", 1382.5f, 862f, OnHome);
+        // 버튼 3개(다시하기·시작화면·종료하기)가 말풍선 아래 화면 안에 들어가게 간격을 좁혀 배치.
+        // Esc 메뉴처럼 마우스를 올린 버튼만 핑크(처음엔 다시하기). 그림은 버튼 면이 위에서 16px(8) 아래.
+        clearGroup = MakePinkGroup(
+            FinalButton("Retry", d, "ClearRetry", 1382.5f, 692f, OnRetry),
+            FinalButton("Home", d, "ClearHome", 1382.5f, 813f, OnHome),
+            FinalButton("Quit", d, "ClearQuit", 1382.5f, 934f, OnQuit));
         clearRoot.SetActive(false);
     }
 
@@ -618,12 +641,43 @@ public class GameFlowUI : MonoBehaviour
         return image;
     }
 
-    void FinalButton(string name, Transform parent, string asset, float cx, float y, UnityEngine.Events.UnityAction onClick)
+    Image FinalButton(string name, Transform parent, string asset, float cx, float y, UnityEngine.Events.UnityAction onClick)
     {
         var art = FinalImage(name, parent);
         AddButton(art, onClick, true);
         finalButtons.Add((art, asset, cx, y));
+        return art;
     }
+
+    PinkGroup MakePinkGroup(params Image[] arts)
+    {
+        var g = new PinkGroup { arts = arts, focus = arts[0] };
+        foreach (var art in arts)
+        {
+            pinkGroups[art] = g;
+            art.GetComponent<UIButtonFx>().onHover = () => { g.focus = art; RefreshFinalButtons(); };
+        }
+        return g;
+    }
+
+    /// <summary>최종 Figma 버튼 그림을 현재 언어·마우스 올림 상태에 맞게 다시 고른다.</summary>
+    void RefreshFinalButtons()
+    {
+        bool en = English;
+        foreach (var (art, asset, centerX, y) in finalButtons)
+        {
+            pinkGroups.TryGetValue(art, out var group);
+            bool pink = group != null && group.focus == art;
+            var sprite = FinalArtwork(pink ? asset + "On" : asset, en);
+            art.sprite = sprite;
+            float w = sprite.rect.width * 0.5f;
+            float x = group != null && group == clearGroup ? ClearCenterX(en) : centerX;   // 클리어 버튼은 말풍선과 같은 가운데
+            Place(art.rectTransform, x - w * 0.5f, y, w, sprite.rect.height * 0.5f);
+        }
+    }
+
+    /// <summary>클리어 말풍선·버튼의 가로 가운데. EN 말풍선이 더 넓어 가운데가 오른쪽으로 25.</summary>
+    static float ClearCenterX(bool english) => english ? 1388.5f : 1363.5f;
 
     static Button AddButton(Image img, UnityEngine.Events.UnityAction onClick, bool animate)
     {

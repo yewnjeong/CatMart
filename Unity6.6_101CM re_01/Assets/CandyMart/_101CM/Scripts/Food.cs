@@ -73,7 +73,9 @@ public class Food : MonoBehaviour
     void OnEnable() => All.Add(this);
     void OnDisable() => All.Remove(this);
 
-    public bool CanBeEaten => !eaten && !(physical && Time.time - spawnTime < 0.4f);
+    public bool CanBeEaten => !eaten && !(physical && Time.time - spawnTime < 0.4f) && !LockedLastPiece;
+    /// <summary>100CM가 다 모이지 않은 동안의 마지막 1CM — 먹을 수 없다.</summary>
+    bool LockedLastPiece => type == FoodType.LastPiece && GameManager.I && !GameManager.I.HasAllPieces;
     public Vector3 FocusPoint => model ? model.position : transform.position;
 
     /// <summary>작게 시작해서 톡 커지며 나타남 (흩어진 고양이가 음식으로 돌아갈 때).</summary>
@@ -307,6 +309,8 @@ public class Food : MonoBehaviour
     public const float FallResetY = -2f;
     /// <summary>멈춘 채 이 높이보다 위에 있으면(지붕·높은 장식 위) 손이 닿지 않으니 되돌린다.</summary>
     public const float PerchResetY = 2.5f;
+    /// <summary>섬 가장자리 울타리는 반지름 약 18.3. 음식 중심이 이보다 멀어지면 울타리를 넘은 것으로 보고 되돌린다.</summary>
+    public const float FenceResetRadius = 18.1f;
     Vector3 home;
     float perchTime;
 
@@ -318,7 +322,9 @@ public class Food : MonoBehaviour
         float y = transform.position.y;
         bool resting = rb.linearVelocity.sqrMagnitude < 0.04f;
         perchTime = y > PerchResetY && resting ? perchTime + Time.fixedDeltaTime : 0f;
-        if (y > FallResetY && perchTime < 1f) return;
+        Vector3 pos = transform.position;
+        bool outsideFence = new Vector2(pos.x, pos.z).magnitude > FenceResetRadius;
+        if (y > FallResetY && perchTime < 1f && !outsideFence) return;
 
         // 쏟아진 자리 근처로 되돌린다. cm 총량이 줄지 않게 음식은 없애지 않는다.
         Vector2 r = Random.insideUnitCircle * 0.5f;
@@ -370,6 +376,7 @@ public class Food : MonoBehaviour
         if (eaten || !by) return;
         if (GameManager.I && !GameManager.I.CanEat) return;
         if (physical && Time.time - spawnTime < 0.4f) return; // 쏟아지는 순간 바로 먹히지 않게
+        if (LockedLastPiece) return;   // 잃어버린 고양이를 다 되찾아야 마지막 1CM를 먹을 수 있음
         eaten = true;
         foreach (var c in GetComponentsInChildren<Collider>()) c.enabled = false;
         var rb = GetComponent<Rigidbody>();

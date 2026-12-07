@@ -8,6 +8,7 @@ public class UIButtonFx : MonoBehaviour, IPointerEnterHandler, IPointerExitHandl
     public float pressScale = 0.96f;
 
     public System.Action onHover;   // 마우스가 올라갈 때
+    public System.Action onExit;    // 마우스가 나갈 때
 
     bool hover, down;
     float current = 1f;
@@ -17,12 +18,13 @@ public class UIButtonFx : MonoBehaviour, IPointerEnterHandler, IPointerExitHandl
         hover = true;
         onHover?.Invoke();
     }
-    public void OnPointerExit(PointerEventData e) { hover = false; down = false; }
+    public void OnPointerExit(PointerEventData e) { hover = false; down = false; onExit?.Invoke(); }
     public void OnPointerDown(PointerEventData e) => down = true;
     public void OnPointerUp(PointerEventData e) => down = false;
 
     void OnDisable()
     {
+        if (hover) onExit?.Invoke();
         hover = down = false;
         current = 1f;
         transform.localScale = Vector3.one;

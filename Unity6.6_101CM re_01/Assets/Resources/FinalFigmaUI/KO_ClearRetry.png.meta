@@ -1,10 +1,13 @@
 fileFormatVersion: 2
-guid: 04202f941bc840f9ab814681de1a2f40
+guid: cd19d36a532c4aca8825c4f3d18c7335
 TextureImporter:
   internalIDToNameTable:
   - first:
       213: -233801095748097100
     second: KO_Retry_0
+  - first:
+      213: -5678224210619389927
+    second: KO_ClearRetry
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -128,7 +131,7 @@ TextureImporter:
     serializedVersion: 2
     sprites:
     - serializedVersion: 2
-      name: KO_Retry
+      name: KO_ClearRetry
       rect:
         serializedVersion: 2
         x: 0
@@ -143,8 +146,8 @@ TextureImporter:
       physicsShape: []
       tessellationDetail: -1
       bones: []
-      spriteID: 780930e618d82b180800000000000000
-      internalID: -9101056309926326137
+      spriteID: 918220b3a25e231b0800000000000000
+      internalID: -5678224210619389927
       vertices: []
       indices: 
       edges: []
@@ -163,6 +166,7 @@ TextureImporter:
     spriteCustomMetadata:
       entries: []
     nameFileIdTable:
+      KO_ClearRetry: -5678224210619389927
       KO_Retry: -9101056309926326137
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0

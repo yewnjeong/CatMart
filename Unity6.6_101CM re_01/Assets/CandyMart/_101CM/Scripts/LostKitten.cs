@@ -67,6 +67,16 @@ public class LostKitten : MonoBehaviour
         nextFidget = Time.time + 0.6f;
     }
 
+    /// <summary>섬 가장자리 울타리(반지름 약 18.2) 안쪽 한계. 이보다 멀리는 떨어지지 않는다.</summary>
+    const float LandRadius = 17f;
+
+    static Vector3 ClampToIsland(Vector3 p)
+    {
+        Vector2 flat = new Vector2(p.x, p.z);
+        if (flat.magnitude > LandRadius) flat = flat.normalized * LandRadius;
+        return new Vector3(flat.x, 0f, flat.y);
+    }
+
     static Vector3 FindLandingSpot(Vector3 a, Vector3 from)
     {
         Vector3 away = a - from; away.y = 0f;
@@ -76,15 +86,12 @@ public class LostKitten : MonoBehaviour
         for (int attempt = 0; attempt < 8; attempt++)
         {
             Vector3 d = Quaternion.Euler(0f, Random.Range(-70f, 70f) + attempt * 45f, 0f) * away;
-            Vector3 b = a + d * Random.Range(2.5f, 4.5f);
-            b.y = 0f;
-            Vector2 flat = new Vector2(b.x, b.z);
-            if (flat.magnitude > 19.5f) { flat = flat.normalized * 19.5f; b = new Vector3(flat.x, 0f, flat.y); }
+            Vector3 b = ClampToIsland(a + d * Random.Range(2.5f, 4.5f));
             // 건물·분수 등과 겹치지 않는 곳
             if (!Physics.CheckSphere(b + Vector3.up * 0.5f, 0.35f, ~(1 << 2), QueryTriggerInteraction.Ignore))
                 return b;
         }
-        return new Vector3(a.x, 0f, a.z);
+        return ClampToIsland(a);
     }
 
     /// <summary>고양이가 퐁 사라지고 그 자리에 원래 음식이 다시 나타난다(E로 다시 먹으면 cm·행렬 복구).</summary>
@@ -101,7 +108,7 @@ public class LostKitten : MonoBehaviour
             f.transform.localScale = s0 * (1f - t / 0.15f);
             yield return null;
         }
-        Vector3 pos = f.transform.position; pos.y = Mathf.Max(0f, pos.y);
+        Vector3 pos = ClampToIsland(f.transform.position);
         var food = Food.Create(f.sourceType, pos, GameManager.I ? GameManager.I.foodRoot : null, false);
         food.cm = f.cm;
         food.PopIn();

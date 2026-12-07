@@ -26,6 +26,8 @@ public class GameManager : MonoBehaviour
     public int CM => lastCollected ? Goal : Mathf.Min(rawCm, Goal - 1);
     public float Progress => CM / (float)Goal;
     public bool CanEat => !won && !menuOpen && !onTitle;
+    /// <summary>마지막 1CM(무지개 고양이)를 먹을 수 있는지: 100CM가 모두 모여 있어야 한다(카트에 치여 잃으면 다시 모을 때까지 못 먹음).</summary>
+    public bool HasAllPieces => rawCm >= Goal - 1;
     public bool IsWon => won;
     public bool IsPaused => menuOpen || onTitle;
     public bool OnTitle => onTitle;
